@@ -10,6 +10,7 @@ from bot.config import load_settings
 from bot.handlers import build_router
 from bot.history import ChatStore
 from bot.llm import LLM
+from bot.media import Media
 
 
 async def main() -> None:
@@ -22,9 +23,13 @@ async def main() -> None:
     dp = Dispatcher()
     store = ChatStore(settings.default_model, settings.history_limit)
     llm = LLM(settings.airub_api_key, settings.base_url, settings.system_prompt)
-    dp.include_router(build_router(settings, store, llm))
+    media = Media(settings.airub_api_key, settings.base_url, settings.image_model, settings.video_model,
+                  settings.video_seconds)
+    dp.include_router(build_router(settings, store, llm, media))
 
     await bot.set_my_commands([
+        BotCommand(command="image", description="Нарисовать картинку"),
+        BotCommand(command="video", description="Снять короткий ролик"),
         BotCommand(command="model", description="Выбрать модель"),
         BotCommand(command="reset", description="Начать разговор заново"),
         BotCommand(command="help", description="Подсказка"),

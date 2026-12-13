@@ -15,9 +15,10 @@ from bot.history import ChatStore  # noqa: E402
 def load_split():
     """Берёт split() из handlers.py, не требуя установленных aiogram и openai."""
     attrs = ["Bot", "F", "Router", "ChatAction", "TelegramBadRequest", "Command", "CommandStart", "CallbackQuery",
-             "InlineKeyboardButton", "InlineKeyboardMarkup", "Message", "APIError", "Settings", "LLM"]
+             "InlineKeyboardButton", "InlineKeyboardMarkup", "Message", "APIError", "Settings", "LLM",
+             "CommandObject", "BufferedInputFile", "URLInputFile", "Media", "AsyncOpenAI"]
     for name in ["aiogram", "aiogram.enums", "aiogram.exceptions", "aiogram.filters", "aiogram.types", "openai",
-                 "bot.config", "bot.llm"]:
+                 "bot.config", "bot.llm", "bot.media"]:
         if name not in sys.modules:
             stub = types.ModuleType(name)
             for attr in attrs:

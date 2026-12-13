@@ -8,13 +8,14 @@ import time
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatAction
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.filters import Command, CommandStart
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.filters import Command, CommandObject, CommandStart
+from aiogram.types import BufferedInputFile, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message, URLInputFile
 from openai import APIError
 
 from bot.config import Settings
 from bot.history import ChatStore
 from bot.llm import LLM
+from bot.media import Media
 
 log = logging.getLogger(__name__)
 
@@ -23,13 +24,15 @@ EDIT_INTERVAL = 1.2      # не чаще одного обновления со�
 
 HELP = (
     "Напишите вопрос, и я отвечу. Можно прислать картинку с подписью.\n\n"
+    "/image описание: нарисовать картинку\n"
+    "/video описание: снять короткий ролик\n"
     "/model выбрать модель\n"
     "/reset начать разговор заново\n"
     "/help эта подсказка"
 )
 
 
-def build_router(settings: Settings, store: ChatStore, llm: LLM) -> Router:
+def build_router(settings: Settings, store: ChatStore, llm: LLM, media: Media) -> Router:
     router = Router()
 
     def allowed(user_id: int) -> bool:
@@ -76,6 +79,43 @@ def build_router(settings: Settings, store: ChatStore, llm: LLM) -> Router:
         store.set_model(callback.from_user.id, model)
         await callback.answer()
         await callback.message.edit_text(f"Модель: {model}")
+
+    @router.message(Command("image"))
+    async def image(message: Message, command: CommandObject, bot: Bot) -> None:
+        if not allowed(message.from_user.id):
+            return
+        if not command.args:
+            await message.answer("Напишите, что нарисовать: /image кот в очках на мотоцикле")
+            return
+        await bot.send_chat_action(message.chat.id, ChatAction.UPLOAD_PHOTO)
+        try:
+            result = await media.image(command.args)
+        except Exception as e:  # noqa: BLE001
+            log.warning("image error: %s", e)
+            await message.answer(f"Не удалось создать картинку: {getattr(e, 'message', e)}")
+            return
+        photo = BufferedInputFile(result, "image.png") if isinstance(result, bytes) else URLInputFile(result)
+        await message.answer_photo(photo, caption=command.args[:1000])
+
+    @router.message(Command("video"))
+    async def video(message: Message, command: CommandObject) -> None:
+        if not allowed(message.from_user.id):
+            return
+        if not command.args:
+            await message.answer("Напишите, что снять: /video волны на закате, съёмка с дрона")
+            return
+        wait = await message.answer("Ролик заказан. Обычно он готов за несколько минут, я пришлю его сюда.")
+        try:
+            url = await media.video(command.args)
+        except Exception as e:  # noqa: BLE001
+            log.warning("video error: %s", e)
+            await wait.edit_text(f"Не удалось создать ролик: {getattr(e, 'message', e)}")
+            return
+        try:
+            await message.answer_video(URLInputFile(url, filename="video.mp4"), caption=command.args[:1000])
+            await wait.delete()
+        except TelegramBadRequest:
+            await wait.edit_text(f"Ролик готов: {url}")
 
     @router.message(F.photo)
     async def photo(message: Message, bot: Bot) -> None:
