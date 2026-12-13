@@ -106,16 +106,12 @@ def build_router(settings: Settings, store: ChatStore, llm: LLM, media: Media) -
             return
         wait = await message.answer("Ролик заказан. Обычно он готов за несколько минут, я пришлю его сюда.")
         try:
-            url = await media.video(command.args)
+            data = await media.video(command.args)
+            await message.answer_video(BufferedInputFile(data, "video.mp4"), caption=command.args[:1000])
+            await wait.delete()
         except Exception as e:  # noqa: BLE001
             log.warning("video error: %s", e)
             await wait.edit_text(f"Не удалось создать ролик: {getattr(e, 'message', e)}")
-            return
-        try:
-            await message.answer_video(URLInputFile(url, filename="video.mp4"), caption=command.args[:1000])
-            await wait.delete()
-        except TelegramBadRequest:
-            await wait.edit_text(f"Ролик готов: {url}")
 
     @router.message(F.photo)
     async def photo(message: Message, bot: Bot) -> None:

@@ -29,8 +29,8 @@ class Media:
             return base64.b64decode(item.b64_json)
         return item.url
 
-    async def video(self, prompt: str, timeout: int = 900, every: int = 10) -> str:
-        """Заказывает ролик, ждёт готовности и возвращает ссылку на файл."""
+    async def video(self, prompt: str, timeout: int = 900, every: int = 10) -> bytes:
+        """Заказывает ролик, ждёт готовности и возвращает файл ролика."""
         async with httpx.AsyncClient(timeout=60) as http:
             r = await http.post(f"{self.base_url}/video/generations", headers=self.headers,
                                 json={"model": self.video_model, "prompt": prompt, "duration": self.video_seconds})
@@ -49,7 +49,11 @@ class Media:
                     raise RuntimeError(f"Ролик не создан: {find_key(info, 'error') or find_key(info, 'fail_reason') or status}")
                 url = find_video_url(info)
                 if url and (status in DONE or not status):
-                    return url
+                    # Ссылка на ролик в API airub открывается только с ключом.
+                    headers = self.headers if url.startswith(self.base_url.rsplit("/v1", 1)[0]) else {}
+                    file = await http.get(url, headers=headers, follow_redirects=True, timeout=300)
+                    file.raise_for_status()
+                    return file.content
             raise TimeoutError("Ролик не успел создаться, попробуйте позже")
 
 
