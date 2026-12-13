@@ -29,7 +29,10 @@ class Settings:
     base_url: str = "https://api.airub.ru/v1"
     default_model: str = "claude-sonnet-5-5"
     models: list[str] = field(default_factory=lambda: list(DEFAULT_MODELS))
-    system_prompt: str = "Ты полезный ассистент. Отвечай по-русски, коротко и по делу."
+    system_prompt: str = (
+        "Ты полезный ассистент. Отвечай по-русски, коротко и по делу. "
+        "Пиши обычным текстом, без Markdown-разметки: Telegram показывает её как есть."
+    )
     history_limit: int = 20
     allowed_users: frozenset[int] = frozenset()
 
