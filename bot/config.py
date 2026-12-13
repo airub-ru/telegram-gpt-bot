@@ -35,6 +35,7 @@ class Settings:
     )
     history_limit: int = 20
     allowed_users: frozenset[int] = frozenset()
+    allow_all_users: bool = False
     image_model: str = "gpt-image-2-c"
     video_model: str = "seedance-2.0-mini"
     video_seconds: int = 5
@@ -64,6 +65,7 @@ def load_settings() -> Settings:
         system_prompt=os.getenv("SYSTEM_PROMPT", "").strip() or Settings.system_prompt,
         history_limit=max(2, int(os.getenv("HISTORY_LIMIT", "20"))),
         allowed_users=allowed,
+        allow_all_users=os.getenv("ALLOW_ALL_USERS", "").strip().lower() in {"1", "true", "yes"},
         image_model=os.getenv("IMAGE_MODEL", "").strip() or Settings.image_model,
         video_model=os.getenv("VIDEO_MODEL", "").strip() or Settings.video_model,
         video_seconds=max(1, int(os.getenv("VIDEO_SECONDS", "5"))),

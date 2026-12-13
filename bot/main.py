@@ -16,8 +16,10 @@ from bot.media import Media
 async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     settings = load_settings()
-    if not settings.allowed_users:
-        logging.warning("ALLOWED_USERS пуст: писать боту и тратить баланс может любой, кто его найдёт")
+    if settings.allow_all_users:
+        logging.warning("ALLOW_ALL_USERS=true: писать боту и тратить баланс может любой, кто его найдёт")
+    elif not settings.allowed_users:
+        logging.warning("ALLOWED_USERS пуст: бот никому не отвечает, кроме подсказки с Telegram ID")
 
     bot = Bot(settings.bot_token)
     dp = Dispatcher()

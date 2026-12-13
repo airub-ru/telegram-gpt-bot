@@ -36,7 +36,10 @@ def build_router(settings: Settings, store: ChatStore, llm: LLM, media: Media) -
     router = Router()
 
     def allowed(user_id: int) -> bool:
-        return not settings.allowed_users or user_id in settings.allowed_users
+        # Без списка ALLOWED_USERS бот закрыт для всех, пока явно не задан ALLOW_ALL_USERS=true.
+        return settings.allow_all_users or user_id in settings.allowed_users
+
+    busy: set[int] = set()  # кто сейчас ждёт картинку или ролик: не больше одного заказа на человека
 
     @router.message(CommandStart())
     @router.message(Command("help"))
@@ -87,13 +90,19 @@ def build_router(settings: Settings, store: ChatStore, llm: LLM, media: Media) -
         if not command.args:
             await message.answer("Напишите, что нарисовать: /image кот в очках на мотоцикле")
             return
-        await bot.send_chat_action(message.chat.id, ChatAction.UPLOAD_PHOTO)
+        if message.from_user.id in busy:
+            await message.answer("Предыдущий заказ ещё выполняется, дождитесь его.")
+            return
+        busy.add(message.from_user.id)
         try:
+            await bot.send_chat_action(message.chat.id, ChatAction.UPLOAD_PHOTO)
             result = await media.image(command.args)
         except Exception as e:  # noqa: BLE001
             log.warning("image error: %s", e)
             await message.answer(f"Не удалось создать картинку: {getattr(e, 'message', e)}")
             return
+        finally:
+            busy.discard(message.from_user.id)
         photo = BufferedInputFile(result, "image.png") if isinstance(result, bytes) else URLInputFile(result)
         await message.answer_photo(photo, caption=command.args[:1000])
 
@@ -104,6 +113,10 @@ def build_router(settings: Settings, store: ChatStore, llm: LLM, media: Media) -
         if not command.args:
             await message.answer("Напишите, что снять: /video волны на закате, съёмка с дрона")
             return
+        if message.from_user.id in busy:
+            await message.answer("Предыдущий заказ ещё выполняется, дождитесь его.")
+            return
+        busy.add(message.from_user.id)
         wait = await message.answer("Ролик заказан. Обычно он готов за несколько минут, я пришлю его сюда.")
         try:
             data = await media.video(command.args)
@@ -112,6 +125,8 @@ def build_router(settings: Settings, store: ChatStore, llm: LLM, media: Media) -
         except Exception as e:  # noqa: BLE001
             log.warning("video error: %s", e)
             await wait.edit_text(f"Не удалось создать ролик: {getattr(e, 'message', e)}")
+        finally:
+            busy.discard(message.from_user.id)
 
     @router.message(F.photo)
     async def photo(message: Message, bot: Bot) -> None:
